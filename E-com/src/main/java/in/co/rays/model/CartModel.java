@@ -15,286 +15,283 @@ import in.co.rays.util.JDBCDataSource;
 
 public class CartModel extends BaseModel<CartBean> {
 
-    private static final String COLUMNS = "id, user_id, product_id, quantity, created_datetime";
+	private static final String COLUMNS = "id, user_id, product_id, quantity, created_datetime";
 
-    
-    public long nextPK() throws ApplicationException {
+	public long nextPK() throws ApplicationException {
 
-        long pk = 0;
-        Connection conn = null;
+		long pk = 0;
+		Connection conn = null;
 
-        try {
-            conn = JDBCDataSource.getConnection();
+		try {
+			conn = JDBCDataSource.getConnection();
 
-            try (PreparedStatement pstmt = conn.prepareStatement("SELECT MAX(id) FROM cart");
-                    ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    pk = rs.getLong(1);
-                }
-            }
+			try (PreparedStatement pstmt = conn.prepareStatement("SELECT MAX(id) FROM " + getTable());
+					ResultSet rs = pstmt.executeQuery()) {
+				if (rs.next()) {
+					pk = rs.getLong(1);
+				}
+			}
 
-        } catch (Exception e) {
-            throw new ApplicationException("Exception in getting PK of Cart");
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
+		} catch (Exception e) {
+			throw new ApplicationException("Exception in getting PK of Cart");
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
 
-        return pk + 1;
-    }
+		return pk + 1;
+	}
 
-    @Override
-    public long add(CartBean bean) throws ApplicationException, DuplicateRecordException {
+	@Override
+	public long add(CartBean bean) throws ApplicationException, DuplicateRecordException {
 
-        if (findByUserAndProduct(bean.getUserId(), bean.getProductId()) != null) {
-            throw new DuplicateRecordException("Product already in cart");
-        }
+		if (findByUserAndProduct(bean.getUserId(), bean.getProductId()) != null) {
+			throw new DuplicateRecordException("Product already in cart");
+		}
 
-        String sql = "INSERT INTO cart (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?)";
+		String sql = "INSERT INTO " + getTable() + " (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?)";
 
-        Connection conn = null;
-        long pk = 0;
+		Connection conn = null;
+		long pk = 0;
 
-        try {
-            conn = JDBCDataSource.getConnection();
-            conn.setAutoCommit(false);
+		try {
+			conn = JDBCDataSource.getConnection();
+			conn.setAutoCommit(false);
 
-            pk = nextPK();
+			pk = nextPK();
 
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setLong(1, pk);
-                pstmt.setLong(2, bean.getUserId());
-                pstmt.setLong(3, bean.getProductId());
-                pstmt.setInt(4, bean.getQuantity());
-                pstmt.setTimestamp(5, new Timestamp(System.currentTimeMillis()));
+			try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+				pstmt.setLong(1, pk);
+				pstmt.setLong(2, bean.getUserId());
+				pstmt.setLong(3, bean.getProductId());
+				pstmt.setInt(4, bean.getQuantity());
+				pstmt.setTimestamp(5, new Timestamp(System.currentTimeMillis()));
 
-                pstmt.executeUpdate();
-            }
+				pstmt.executeUpdate();
+			}
 
-            conn.commit();
+			conn.commit();
 
-        } catch (Exception e) {
+		} catch (Exception e) {
 
-            try {
-                if (conn != null) {
-                    conn.rollback();
-                }
-            } catch (SQLException ex) {
-                // rollback fail hua, ignore
-            }
+			try {
+				if (conn != null) {
+					conn.rollback();
+				}
+			} catch (SQLException ex) {
+				// rollback fail hua, ignore
+			}
 
-            throw new ApplicationException("Exception in adding to Cart");
+			throw new ApplicationException("Exception in adding to Cart");
 
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
 
-        return pk;
-    }
+		return pk;
+	}
 
-    // sirf quantity update hoti hai
-    @Override
-    public void update(CartBean bean) throws ApplicationException, DuplicateRecordException {
+	// sirf quantity update hoti hai
+	@Override
+	public void update(CartBean bean) throws ApplicationException, DuplicateRecordException {
 
-        String sql = "UPDATE cart SET quantity = ? WHERE id = ?";
+		String sql = "UPDATE " + getTable() + " SET quantity = ? WHERE id = ?";
 
-        Connection conn = null;
+		Connection conn = null;
 
-        try {
-            conn = JDBCDataSource.getConnection();
-            conn.setAutoCommit(false);
+		try {
+			conn = JDBCDataSource.getConnection();
+			conn.setAutoCommit(false);
 
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setInt(1, bean.getQuantity());
-                pstmt.setLong(2, bean.getId());
+			try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+				pstmt.setInt(1, bean.getQuantity());
+				pstmt.setLong(2, bean.getId());
 
-                pstmt.executeUpdate();
-            }
+				pstmt.executeUpdate();
+			}
 
-            conn.commit();
+			conn.commit();
 
-        } catch (Exception e) {
+		} catch (Exception e) {
 
-            try {
-                if (conn != null) {
-                    conn.rollback();
-                }
-            } catch (SQLException ex) {
-                // rollback fail hua, ignore
-            }
-
-            throw new ApplicationException("Exception in updating Cart");
-
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
-    }
-
-    
-    public CartBean findByPK(long id) throws ApplicationException {
-
-        String sql = "SELECT " + COLUMNS + " FROM cart WHERE id = ?";
-
-        CartBean bean = null;
-        Connection conn = null;
-
-        try {
-            conn = JDBCDataSource.getConnection();
-
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setLong(1, id);
-
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    while (rs.next()) {
-                        bean = populate(rs);
-                    }
-                }
-            }
+			try {
+				if (conn != null) {
+					conn.rollback();
+				}
+			} catch (SQLException ex) {
+				// rollback fail hua, ignore
+			}
+
+			throw new ApplicationException("Exception in updating Cart");
+
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
+	}
+
+	public CartBean findByPK(long id) throws ApplicationException {
+
+		String sql = "SELECT " + COLUMNS + " FROM " + getTable() + " WHERE id = ?";
 
-        } catch (Exception e) {
-            throw new ApplicationException("Exception in finding Cart item");
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
+		CartBean bean = null;
+		Connection conn = null;
 
-        return bean;
-    }
-
-    // cart-specific: naya method
-    public CartBean findByUserAndProduct(long userId, long productId) throws ApplicationException {
+		try {
+			conn = JDBCDataSource.getConnection();
 
-        String sql = "SELECT " + COLUMNS + " FROM cart WHERE user_id = ? AND product_id = ?";
+			try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+				pstmt.setLong(1, id);
+
+				try (ResultSet rs = pstmt.executeQuery()) {
+					while (rs.next()) {
+						bean = populate(rs);
+					}
+				}
+			}
 
-        CartBean bean = null;
-        Connection conn = null;
+		} catch (Exception e) {
+			throw new ApplicationException("Exception in finding Cart item");
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
 
-        try {
-            conn = JDBCDataSource.getConnection();
+		return bean;
+	}
 
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setLong(1, userId);
-                pstmt.setLong(2, productId);
+	// cart-specific: naya method
+	public CartBean findByUserAndProduct(long userId, long productId) throws ApplicationException {
 
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    while (rs.next()) {
-                        bean = populate(rs);
-                    }
-                }
-            }
+		String sql = "SELECT " + COLUMNS + " FROM " + getTable() + " WHERE user_id = ? AND product_id = ?";
 
-        } catch (Exception e) {
-            throw new ApplicationException("Exception in finding Cart item");
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
+		CartBean bean = null;
+		Connection conn = null;
 
-        return bean;
-    }
+		try {
+			conn = JDBCDataSource.getConnection();
 
-    // cart-specific: user ka poora cart, product ki details ke saath
-    public List<CartBean> findByUser(long userId) throws ApplicationException {
-
-        String sql = "SELECT c.id, c.user_id, c.product_id, c.quantity, c.created_datetime, "
-                + "p.name, p.image, p.price, p.discount_percent, p.quantity "
-                + "FROM cart c JOIN products p ON c.product_id = p.id "
-                + "WHERE c.user_id = ? ORDER BY c.id DESC";
-
-        List<CartBean> list = new ArrayList<CartBean>();
-        Connection conn = null;
-
-        try {
-            conn = JDBCDataSource.getConnection();
-
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setLong(1, userId);
-
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    while (rs.next()) {
-                        CartBean bean = populate(rs);
-                        bean.setProductName(rs.getString(6));
-                        bean.setImage(rs.getString(7));
-                        bean.setPrice(rs.getDouble(8));
-                        bean.setDiscountPercent(rs.getDouble(9));
-                        bean.setStock(rs.getInt(10));
-                        list.add(bean);
-                    }
-                }
-            }
-
-        } catch (Exception e) {
-            throw new ApplicationException("Exception in getting Cart");
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
-
-        return list;
-    }
-
-    // cart-specific: item hatana
-    public void removeItem(long userId, long productId) throws ApplicationException {
-
-        String sql = "DELETE FROM cart WHERE user_id = ? AND product_id = ?";
-
-        Connection conn = null;
-
-        try {
-            conn = JDBCDataSource.getConnection();
-            conn.setAutoCommit(false);
-
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setLong(1, userId);
-                pstmt.setLong(2, productId);
-
-                pstmt.executeUpdate();
-            }
-
-            conn.commit();
-
-        } catch (Exception e) {
-
-            try {
-                if (conn != null) {
-                    conn.rollback();
-                }
-            } catch (SQLException ex) {
-                // rollback fail hua, ignore
-            }
-
-            throw new ApplicationException("Exception in removing Cart item");
-
-        } finally {
-            JDBCDataSource.closeConnection(conn);
-        }
-    }
-
-    @Override
-    public String getWhereClause(CartBean bean) {
-
-        StringBuilder where = new StringBuilder(" WHERE 1=1");
-
-        if (bean != null && bean.getUserId() > 0) {
-            where.append(" AND user_id = " + bean.getUserId());
-        }
-
-        return where.toString();
-    }
-
-    @Override
-    public String getTable() {
-        return "cart";
-    }
-
-    @Override
-    public CartBean getBean() {
-        return new CartBean();
-    }
-
-    private CartBean populate(ResultSet rs) throws SQLException {
-        CartBean bean = new CartBean();
-        bean.setId(rs.getLong(1));
-        bean.setUserId(rs.getLong(2));
-        bean.setProductId(rs.getLong(3));
-        bean.setQuantity(rs.getInt(4));
-        bean.setCreatedDatetime(rs.getTimestamp(5));
-        return bean;
-    }
+			try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+				pstmt.setLong(1, userId);
+				pstmt.setLong(2, productId);
+
+				try (ResultSet rs = pstmt.executeQuery()) {
+					while (rs.next()) {
+						bean = populate(rs);
+					}
+				}
+			}
+
+		} catch (Exception e) {
+			throw new ApplicationException("Exception in finding Cart item");
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
+
+		return bean;
+	}
+
+	// cart-specific: user ka poora cart, product ki details ke saath
+	public List<CartBean> findByUser(long userId) throws ApplicationException {
+
+		String sql = "SELECT c.id, c.user_id, c.product_id, c.quantity, c.created_datetime, "
+				+ "p.name, p.image, p.price, p.discount_percent, p.quantity " + "FROM " + getTable()
+				+ " cart c JOIN products p ON c.product_id = p.id " + "WHERE c.user_id = ? ORDER BY c.id DESC";
+
+		List<CartBean> list = new ArrayList<CartBean>();
+		Connection conn = null;
+
+		try {
+			conn = JDBCDataSource.getConnection();
+
+			try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+				pstmt.setLong(1, userId);
+
+				try (ResultSet rs = pstmt.executeQuery()) {
+					while (rs.next()) {
+						CartBean bean = populate(rs);
+						bean.setProductName(rs.getString(6));
+						bean.setImage(rs.getString(7));
+						bean.setPrice(rs.getDouble(8));
+						bean.setDiscountPercent(rs.getDouble(9));
+						bean.setStock(rs.getInt(10));
+						list.add(bean);
+					}
+				}
+			}
+
+		} catch (Exception e) {
+			throw new ApplicationException("Exception in getting Cart");
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
+
+		return list;
+	}
+
+	// cart-specific: item hatana
+	public void removeItem(long userId, long productId) throws ApplicationException {
+
+		String sql = "DELETE FROM " + getTable() + " cart WHERE user_id = ? AND product_id = ?";
+
+		Connection conn = null;
+
+		try {
+			conn = JDBCDataSource.getConnection();
+			conn.setAutoCommit(false);
+
+			try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+				pstmt.setLong(1, userId);
+				pstmt.setLong(2, productId);
+
+				pstmt.executeUpdate();
+			}
+
+			conn.commit();
+
+		} catch (Exception e) {
+
+			try {
+				if (conn != null) {
+					conn.rollback();
+				}
+			} catch (SQLException ex) {
+				// rollback fail hua, ignore
+			}
+
+			throw new ApplicationException("Exception in removing Cart item");
+
+		} finally {
+			JDBCDataSource.closeConnection(conn);
+		}
+	}
+
+	@Override
+	public String getWhereClause(CartBean bean) {
+
+		StringBuilder where = new StringBuilder(" WHERE 1=1");
+
+		if (bean != null && bean.getUserId() > 0) {
+			where.append(" AND user_id = " + bean.getUserId());
+		}
+
+		return where.toString();
+	}
+
+	@Override
+	public String getTable() {
+		return "cart";
+	}
+
+	@Override
+	public CartBean getBean() {
+		return new CartBean();
+	}
+
+	private CartBean populate(ResultSet rs) throws SQLException {
+		CartBean bean = new CartBean();
+		bean.setId(rs.getLong(1));
+		bean.setUserId(rs.getLong(2));
+		bean.setProductId(rs.getLong(3));
+		bean.setQuantity(rs.getInt(4));
+		bean.setCreatedDatetime(rs.getTimestamp(5));
+		return bean;
+	}
 }
